@@ -1,0 +1,56 @@
+
+from flask import Flask, request, jsonify
+from pymongo import MongoClient
+from datetime import datetime
+import os
+
+# Initialize Flask application
+app = Flask(__name__)
+
+# MongoDB connection
+MONGODB_URI = os.environ.get(
+    "MONGODB_URI",
+    "mongodb://localhost:27017/"
+)
+
+client = MongoClient(
+    MONGODB_URI,
+    serverSelectionTimeoutMS=5000
+)
+
+# Database and collection
+db = client.flask_db
+collection = db.data
+
+
+# Home route
+@app.route("/")
+def index():
+    return f"Welcome to the Flask app! The current time is: {datetime.now()}"
+
+
+# Data route
+@app.route("/data", methods=["GET", "POST"])
+def data():
+
+    if request.method == "POST":
+
+        document = request.get_json()
+
+        if not isinstance(document, dict):
+            return jsonify({"error": "Valid JSON object required"}), 400
+
+        collection.insert_one(document)
+
+        return jsonify({"status": "Data inserted"}), 201
+
+    elif request.method == "GET":
+
+        documents = list(collection.find({}, {"_id": 0}))
+
+        return jsonify(documents), 200
+
+
+# Run application
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
